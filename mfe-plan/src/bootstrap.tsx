@@ -1,13 +1,17 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import App from "./App";
+import "../../shared/global.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element not found");
 
 createRoot(container).render(
   <BrowserRouter>
-    <App />
+    <Routes>
+      <Route path="/plans/*" element={<App />} />
+      <Route path="*" element={<Navigate to="/plans" replace />} />
+    </Routes>
   </BrowserRouter>
 );

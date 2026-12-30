@@ -5,6 +5,7 @@
 !deploy/minikube/nginx.conf
 !shared/
 !shared/*.ts
+!shared/*.css
 !server/
 !server/*.mjs
 !mfe-*/

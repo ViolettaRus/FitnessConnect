@@ -5,9 +5,14 @@
 
 .layout__content {
   flex: 1;
+  min-width: 0;
   padding: 32px 36px;
   overflow-y: auto;
   background-color: var(--color-bg);
+}
+
+.layout__content > .page {
+  margin-inline: auto;
 }
 
 @media (max-width: 768px) {
@@ -16,6 +21,6 @@
   }
 
   .layout__content {
-    padding: 20px;
+    padding: clamp(12px, 4vw, 20px);
   }
 }

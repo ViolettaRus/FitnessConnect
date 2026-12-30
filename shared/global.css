@@ -94,7 +94,8 @@ select {
   font-size: 26px;
   font-weight: 700;
   color: var(--color-text);
-  flex: 1;
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
 }
 
 .page__date {
@@ -196,8 +197,6 @@ select {
   border-radius: var(--radius);
   padding: var(--space-6);
   box-shadow: var(--shadow);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 360px;
 }
 
 .section__header {
@@ -277,7 +276,12 @@ select {
   margin-bottom: var(--space-5);
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+.form-card__header .form-card__title {
+  margin-bottom: 0;
 }
 
 .form-card__subtitle {
@@ -294,7 +298,7 @@ select {
 
 .form__row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   gap: var(--space-4);
 }
 
@@ -302,6 +306,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .form__group--wide {
@@ -325,6 +330,7 @@ select {
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
   width: 100%;
+  min-width: 0;
   font-family: inherit;
 }
 
@@ -666,6 +672,10 @@ select {
 .activity-item__text {
   flex: 1;
   color: var(--color-text);
+}
+
+.activity-item__text:hover {
+  color: var(--color-primary);
 }
 
 .activity-item__time {
@@ -1201,6 +1211,22 @@ select {
   padding: var(--space-7);
 }
 
+.plans-stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.plans-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.plans-toolbar .form__group {
+  flex: 0 1 16rem;
+}
+
 .day-plan__header {
   display: flex;
   align-items: center;
@@ -1213,6 +1239,7 @@ select {
 .day-plan__title {
   font-size: 18px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .day-plan__calories {
@@ -1234,6 +1261,7 @@ select {
 
 .meal-timeline {
   position: relative;
+  list-style: none;
 }
 
 .meal-timeline::before {
@@ -1255,6 +1283,10 @@ select {
 .timeline-item__dot {
   width: 24px;
   height: 24px;
+  flex-shrink: 0;
+  border: 6px solid #eef2ff;
+  border-radius: 50%;
+  background: var(--color-primary);
   position: relative;
   z-index: 1;
 }
@@ -1264,6 +1296,8 @@ select {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .timeline-item__meal-type {
@@ -1295,6 +1329,12 @@ select {
 .meal-form-block__header {
   gap: var(--space-3);
   margin-bottom: var(--space-4);
+}
+
+.meal-form-block__header .form__input {
+  width: auto;
+  max-width: 100%;
+  flex: 0 1 16rem;
 }
 
 .meal-form-block__number {
@@ -1413,7 +1453,7 @@ select {
 }
 
 .nutrition-category-grid {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 }
 
 .nutrition-category-card {
@@ -1424,9 +1464,9 @@ select {
 }
 
 .nutrition-category-card h3 {
-  margin-bottom: var(--space-2);
   font-size: 16px;
   color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 
 .nutrition-category-card p {
@@ -1534,6 +1574,10 @@ select {
     align-items: flex-start;
   }
 
+  .page__header > .page__title {
+    flex-basis: 100%;
+  }
+
   .page__title {
     font-size: 23px;
   }
@@ -1637,6 +1681,10 @@ select {
   .page__header-actions,
   .page__date {
     width: 100%;
+  }
+
+  .plans-toolbar .form__group {
+    flex-basis: 100%;
   }
 
   .btn {
