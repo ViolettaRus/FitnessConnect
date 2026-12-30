@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { api, errorMessage, readImage } from "../../../shared/api";
+import { api, errorMessage, questionnaireFields, readImage } from "../../../shared/api";
 import "./DashboardPage.css";
 
 interface ProfileForm {
@@ -40,6 +40,8 @@ const DashboardPage: React.FC = () => {
   const [profile, setProfile] = useState(initialProfile);
   const [draft, setDraft] = useState(initialProfile);
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [questionnaire, setQuestionnaire] = useState<Record<string, string>>({});
+  const [photos, setPhotos] = useState<string[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [formError, setFormError] = useState("");
@@ -50,12 +52,14 @@ const DashboardPage: React.FC = () => {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    api<Partial<ProfileForm> & { avatar?: string }>("/profile", { signal }).then((data) => {
+    api<Partial<ProfileForm> & { avatar?: string; questionnaire?: Record<string, string>; photos?: string[] }>("/profile", { signal }).then((data) => {
       const { firstName = "", lastName = "", email = "", phone = "", age = "", avatar = "" } = data;
       const loadedProfile = { firstName, lastName, email, phone, age };
       setProfile(loadedProfile);
       setDraft(loadedProfile);
       setAvatarUrl(avatar);
+      setQuestionnaire(data.questionnaire ?? {});
+      setPhotos(data.photos ?? []);
       setLoaded(true);
     }).catch((error) => { if (!signal.aborted) setFormError(errorMessage(error)); });
     return () => controller.abort();
@@ -183,6 +187,27 @@ const DashboardPage: React.FC = () => {
           </div>
         </div>
       </section>
+      {questionnaireFields.some(([key]) => questionnaire[key]?.trim()) && (
+        <section className="section">
+          <h2 className="section__title">Анкета клиента</h2>
+          <dl className="profile-form">
+            {questionnaireFields.map(([key, label]) => questionnaire[key]?.trim() && (
+              <div key={key} className="profile-form__field">
+                <dt className="profile-form__label">{label}</dt>
+                <dd>{questionnaire[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {photos.length > 0 && (
+        <section className="section">
+          <h2 className="section__title">Фотографии из анкеты</h2>
+          <div className="client-photo-grid">
+            {photos.map((photo, index) => <img src={photo} key={index} alt={`Фото из анкеты ${index + 1}`} />)}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

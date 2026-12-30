@@ -31,7 +31,7 @@ EXPOSE 8080
 
 FROM node:22-bookworm-slim AS api
 WORKDIR /app
-COPY --chown=node:node server/auth.mjs server/db.mjs server/index.mjs server/routes.mjs ./
+COPY --chown=node:node server/auth.mjs server/db.mjs server/index.mjs server/routes.mjs server/measurements.mjs ./
 USER node
 EXPOSE 8080
 CMD ["node", "index.mjs"]

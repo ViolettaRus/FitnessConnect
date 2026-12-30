@@ -12,6 +12,9 @@ if (!server.listening) await once(server, "listening");
 const baseUrl = `http://127.0.0.1:${server.address().port}/api`;
 after(() => server.close());
 
+const { run } = await import("./db.mjs");
+const { restoreInitialMeasurements } = await import("./measurements.mjs");
+
 function browserSession() {
   let cookie = "";
   return async (path, body, expectedStatus = 200) => {
@@ -45,7 +48,7 @@ test("registered clients see only their own data and reports are snapshots for t
   assert.deepEqual((await client("/profile")).photos, photos);
   assert.equal((await client("/profile")).questionnaire.goal, "Build strength");
   await client("/profile", { phone: "+789" });
-  assert.equal((await other("/profile")).phone, undefined);
+  assert.equal((await other("/profile")).phone, "");
   const metrics = { age: 30, weight: 76, height: 180, bodyFat: 23, chest: 91, waist: 80, hips: 90, arm: 28, leg: 50 };
   await client("/measurements", { ...metrics, date: "2026-04-30" });
   await client("/measurements", { ...metrics, date: "2026-05-01", weight: 75 });
@@ -103,4 +106,36 @@ test("coach-created clients can receive plans and exchange messages with their o
   assert.equal(await outsider("/my-chat"), null);
   await coach(`/clients/${id}/comments`, { text: "Coach note" });
   assert.equal((await coach(`/clients/${id}`)).comments[0].text, "Coach note");
+});
+
+test("registration and startup restore questionnaire measurements without inventing missing metrics", async () => {
+  const client = browserSession();
+  const registrationDate = "2026-05-02";
+  const { id } = await client("/register", {
+    email: "onboarding@example.test", password: "client-password", registrationDate,
+    questionnaire: { name: "Anna", lastName: "Example", phone: "+79001234567", age: "29", height: "170", waist: "71,5" },
+  });
+  const [initial] = await client("/measurements");
+  assert.equal(initial.date, registrationDate);
+  assert.equal(initial.source, "questionnaire");
+  assert.equal(initial.waist, 71.5);
+  assert.equal(initial.height, 170);
+  assert.equal(initial.weight, null);
+  const profile = await client("/profile");
+  assert.equal(profile.lastName, "Example");
+  assert.equal(profile.phone, "+79001234567");
+
+  // Simulate an existing profile created before questionnaire measurements were saved.
+  run("UPDATE users SET profile = ? WHERE id = ?", JSON.stringify({ questionnaire: { name: "Anna", chest: "92" } }), id);
+  run("DELETE FROM records WHERE user_id = ? AND id = 'questionnaire'", id);
+  await client("/measurements", {
+    date: registrationDate, weight: 67, age: null, height: null, bodyFat: null, chest: null,
+    waist: null, hips: null, arm: null, leg: null,
+  });
+  restoreInitialMeasurements();
+  restoreInitialMeasurements();
+  const restored = await client("/measurements");
+  assert.equal(restored.length, 2);
+  assert.equal(restored.find((entry) => entry.source === "questionnaire").chest, 92);
+  assert.equal(restored.find((entry) => entry.id === registrationDate).weight, 67);
 });

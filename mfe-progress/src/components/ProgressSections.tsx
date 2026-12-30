@@ -43,8 +43,7 @@ const chartConfigs: ChartConfig[] = [
   { key: "bodyFat", label: "Жировая масса", unit: "%" },
 ];
 
-const getChartPoints = (records: StoredProgressRecord[], metric: ChartMetric) => {
-  const values = records.map((record) => record[metric]);
+const getChartPoints = (values: number[]) => {
   const [min, max] = values.reduce(([low, high], value) =>
     [Math.min(low, value), Math.max(high, value)], [values[0], values[0]]);
   const range = max - min || 1;
@@ -63,7 +62,16 @@ export const ProgressCharts: React.FC<ProgressChartsProps> = ({
   records,
   title = "Динамика параметров",
 }) => {
-  if (records.length === 0) {
+  const orderedRecords = [...records].sort(byDate);
+  const charts = chartConfigs.map((chart) => ({
+    ...chart,
+    observations: orderedRecords.flatMap((record) => {
+      const value = record[chart.key];
+      return value === null ? [] : [{ record, value }];
+    }),
+  })).filter((chart) => chart.observations.length > 0);
+
+  if (charts.length === 0) {
     return (
       <section className="section">
         <h2 className="section__title">{title}</h2>
@@ -72,20 +80,18 @@ export const ProgressCharts: React.FC<ProgressChartsProps> = ({
     );
   }
 
-  const orderedRecords = [...records].sort(byDate);
-
   return (
     <section className="section">
       <h2 className="section__title">{title}</h2>
       <div className="charts-grid">
-        {chartConfigs.map((chart) => {
-          const points = getChartPoints(orderedRecords, chart.key);
+        {charts.map((chart) => {
+          const points = getChartPoints(chart.observations.map(({ value }) => value));
           return (
           <div key={chart.key} className="chart-card">
             <div className="chart-card__header">
               <span className="chart-card__title">{chart.label}</span>
               <span className="chart-card__value">
-                {orderedRecords[orderedRecords.length - 1][chart.key]} {chart.unit}
+                {chart.observations[chart.observations.length - 1].value} {chart.unit}
               </span>
             </div>
             <svg className="line-chart" viewBox="0 0 320 160" role="img">
@@ -96,7 +102,7 @@ export const ProgressCharts: React.FC<ProgressChartsProps> = ({
                 className="line-chart__line"
                 points={points.map(({ x, y }) => `${x},${y}`).join(" ")}
               />
-              {orderedRecords.map((record, index) => {
+              {chart.observations.map(({ record }, index) => {
                 const point = points[index];
 
                 return (
@@ -145,16 +151,16 @@ export const ProgressRecordsTable: React.FC<ProgressRecordsTableProps> = ({
         <tbody>
           {records.map((record) => (
             <tr key={record.id}>
-              <td>{displayDate(record.date)}</td>
-              <td>{record.age}</td>
-              <td>{record.weight}</td>
-              <td>{record.height}</td>
-              <td>{record.bodyFat}</td>
-              <td>{record.chest}</td>
-              <td>{record.waist}</td>
-              <td>{record.hips}</td>
-              <td>{record.arm}</td>
-              <td>{record.leg}</td>
+              <td>{displayDate(record.date)}{record.source === "questionnaire" && " · Из анкеты"}</td>
+              <td>{record.age ?? "—"}</td>
+              <td>{record.weight ?? "—"}</td>
+              <td>{record.height ?? "—"}</td>
+              <td>{record.bodyFat ?? "—"}</td>
+              <td>{record.chest ?? "—"}</td>
+              <td>{record.waist ?? "—"}</td>
+              <td>{record.hips ?? "—"}</td>
+              <td>{record.arm ?? "—"}</td>
+              <td>{record.leg ?? "—"}</td>
             </tr>
           ))}
         </tbody>

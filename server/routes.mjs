@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { all, get, run, unpack } from "./db.mjs";
 import { currentUser, getSession, hashInvitation, HttpError, login, logout, register, requireInput, secret, validImage } from "./auth.mjs";
+import { isDate as date, metrics } from "./measurements.mjs";
 
 const notFound = () => { throw new HttpError(404, "Запись не найдена"); };
 const allowed = (condition) => {
@@ -8,14 +9,10 @@ const allowed = (condition) => {
 };
 const text = (value, limit = 2000) => typeof value === "string" && value.trim().length > 0 && value.length <= limit;
 const number = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
-const date = (value) => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(value);
-  return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === value;
-};
 const period = (start, end) => date(start) && date(end) && start <= end;
 const macros = ["calories", "protein", "fat", "carbs"];
-const metrics = ["age", "weight", "height", "bodyFat", "chest", "waist", "hips", "arm", "leg"];
+const byMeasurementDate = (left, right) =>
+  left.date.localeCompare(right.date) || left.savedAt.localeCompare(right.savedAt);
 
 function visibleClient(row) {
   return { ...unpack(row), linked: Boolean(row.user_id) };
@@ -71,7 +68,7 @@ function clientRoutes(user, method, id, action, input) {
     WHERE client_id = ? AND kind = 'comment' ORDER BY rowid DESC`, client.id);
   return {
     client: visibleClient(client), profile, comments,
-    measurements: records(client.user_id, "measurements").sort((left, right) => left.date.localeCompare(right.date)),
+    measurements: records(client.user_id, "measurements").sort(byMeasurementDate),
     reports: records(client.user_id, "reports"),
   };
 }
@@ -87,8 +84,8 @@ function personalRecord(user, method, kind, id, input) {
   let newId = randomUUID();
   let details;
   if (kind === "measurements") {
-    requireInput(date(input.date) && metrics.every((key) => number(input[key])) &&
-      input.weight > 0 && input.bodyFat <= 100 && (input.notes === undefined ||
+    requireInput(date(input.date) && metrics.every((key) => (key !== "weight" && input[key] === null) || number(input[key])) &&
+      input.weight > 0 && (input.bodyFat === null || input.bodyFat <= 100) && (input.notes === undefined ||
         typeof input.notes === "string" && input.notes.length <= 2000),
     "Укажите дату, положительный вес и корректные замеры");
     newId = input.date;
@@ -101,7 +98,7 @@ function personalRecord(user, method, kind, id, input) {
     requireInput(text(input.title, 250) && ["Недельный", "Месячный", "Индивидуальный"].includes(input.type) &&
       period(input.dateFrom, input.dateTo), "Укажите название и корректный период отчёта");
     const inPeriod = (record) => record.date >= input.dateFrom && record.date <= input.dateTo;
-    const measurements = records(user.id, "measurements").filter(inPeriod).sort((a, b) => a.date.localeCompare(b.date));
+    const measurements = records(user.id, "measurements").filter(inPeriod).sort(byMeasurementDate);
     const meals = records(user.id, "meals").filter(inPeriod);
     const nutrition = Object.fromEntries(macros.map((key) => [key, meals.reduce((total, meal) => total + meal[key], 0)]));
     details = { title: input.title.trim(), type: input.type, dateFrom: input.dateFrom, dateTo: input.dateTo,

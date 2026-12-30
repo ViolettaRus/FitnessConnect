@@ -67,7 +67,7 @@ export const ReportMeasurementsTable: React.FC<ReportMeasurementsTableProps> = (
   const first = ordered[0];
   const last = ordered[ordered.length - 1];
 
-  const rows: { key: string; label: string; start: number; end: number; unit?: string }[] = [
+  const rows: { key: string; label: string; start: number | null; end: number | null; unit?: string }[] = [
     { key: "weight", label: "Вес (кг)", start: first.weight, end: last.weight, unit: "кг" },
     { key: "height", label: "Рост (см)", start: first.height, end: last.height },
     { key: "bodyFat", label: "Жир (%)", start: first.bodyFat, end: last.bodyFat, unit: "%" },
@@ -95,9 +95,11 @@ export const ReportMeasurementsTable: React.FC<ReportMeasurementsTableProps> = (
             {rows.map((row) => (
               <tr key={row.key}>
                 <td>{row.label}</td>
-                <td>{row.start}</td>
-                <td>{row.end}</td>
-                <td>{formatDeltaCell(row.start, row.end, row.unit ?? "")}</td>
+                <td>{row.start ?? "—"}</td>
+                <td>{row.end ?? "—"}</td>
+                {row.start !== null && row.end !== null && ordered.length > 1
+                  ? formatDeltaCell(row.start, row.end, row.unit ?? "")
+                  : <td>—</td>}
               </tr>
             ))}
           </tbody>

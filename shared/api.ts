@@ -47,6 +47,30 @@ export interface Message {
   createdAt: string;
 }
 
+export interface Measurement {
+  id: string;
+  date: string;
+  savedAt: string;
+  age: number | null;
+  weight: number | null;
+  height: number | null;
+  bodyFat: number | null;
+  chest: number | null;
+  waist: number | null;
+  hips: number | null;
+  arm: number | null;
+  leg: number | null;
+  notes?: string;
+  source?: "questionnaire";
+}
+
+export const questionnaireFields = [
+  ["goal", "Цель и ожидаемый результат"],
+  ["contraindications", "Противопоказания и ограничения"],
+  ["experience", "Опыт тренировок"],
+  ["nutrition", "Рацион на момент регистрации"],
+] as const;
+
 export const clientPath = (id: string) => `/clients/${encodeURIComponent(id)}`;
 
 export function localDate(date = new Date()) {

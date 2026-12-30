@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { db, get, run } from "./db.mjs";
+import { invalidQuestionnaireMetric, isDate, saveInitialMeasurements } from "./measurements.mjs";
 
 const derive = promisify(scrypt);
 const digest = (token) => createHash("sha256").update(token).digest("hex");
@@ -93,17 +94,22 @@ export function validImage(value) {
 
 export async function register(request, response, input) {
   checkRate(request);
-  const { email, password, questionnaire, photos = [], invitation = "" } = input;
+  const { email, password, questionnaire, photos = [], invitation = "", registrationDate } = input;
   requireInput(typeof email === "string" && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()),
     "Укажите корректный email");
   requireInput(typeof password === "string" && password.length >= 8 && password.length <= 128,
     "Пароль должен содержать от 8 до 128 символов");
   requireInput(questionnaire && typeof questionnaire.name === "string" && questionnaire.name.trim() &&
     Object.values(questionnaire).every((value) => typeof value === "string" && value.length <= 2000));
+  requireInput(!invalidQuestionnaireMetric(questionnaire),
+    "Укажите возраст и замеры положительными числами, а процент жира — не выше 100");
+  requireInput(registrationDate === undefined || isDate(registrationDate), "Укажите корректную дату замеров");
   requireInput(Array.isArray(photos) && photos.length <= 3 && photos.every(validImage), "Допустимо до трёх фотографий");
   requireInput(typeof invitation === "string" && invitation.length <= 100);
   const user = { id: randomUUID(), role: "client", email: email.trim().toLowerCase() };
   const passwordHash = await hashPassword(password);
+  const savedAt = new Date().toISOString();
+  const date = registrationDate ?? savedAt.slice(0, 10);
   db.exec("BEGIN IMMEDIATE");
   try {
     if (get("SELECT id FROM users WHERE email = ?", user.email)) {
@@ -112,7 +118,12 @@ export async function register(request, response, input) {
     const invited = invitation && get("SELECT id FROM clients WHERE invitation = ? AND user_id IS NULL", digest(invitation.trim()));
     if (invitation && !invited) throw new HttpError(400, "Код приглашения недействителен");
     run("INSERT INTO users VALUES (?, ?, ?, ?, ?)", user.id, user.email, user.role, passwordHash,
-      JSON.stringify({ firstName: questionnaire.name.trim(), email: user.email, questionnaire, photos, age: questionnaire.age ?? "" }));
+      JSON.stringify({
+        firstName: questionnaire.name.trim(), lastName: questionnaire.lastName?.trim() ?? "",
+        phone: questionnaire.phone?.trim() ?? "", email: user.email, questionnaire, photos,
+        age: questionnaire.age ?? "", registrationDate: date,
+      }));
+    saveInitialMeasurements(user.id, questionnaire, date, savedAt);
     if (invited) run("UPDATE clients SET user_id = ?, invitation = NULL WHERE id = ?", user.id, invited.id);
     db.exec("COMMIT");
   } catch (error) {

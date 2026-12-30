@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, clientPath, displayDate, errorMessage } from "../../../shared/api";
-import type { Client } from "../../../shared/api";
+import { api, clientPath, displayDate, errorMessage, questionnaireFields } from "../../../shared/api";
+import type { Client, Measurement } from "../../../shared/api";
 import { StatusBadge } from "../components/ClientCards";
 
 interface ClientDetails {
   client: Client;
-  profile: { age?: string; phone?: string; avatar?: string; photos?: string[]; questionnaire?: { experience?: string } };
-  measurements: { date: string; weight: number; waist: number; bodyFat: number }[];
+  profile: { age?: string; phone?: string; avatar?: string; photos?: string[]; questionnaire?: Record<string, string> };
+  measurements: Measurement[];
   reports: { id: string; title: string; dateFrom: string; dateTo: string }[];
   comments: { id: string; text: string }[];
 }
@@ -59,6 +59,10 @@ export default function ClientProfilePage() {
   if (!data) return <div className="page">{error ? <p role="alert">{error}</p> : <p role="status">Загрузка…</p>}</div>;
   const { client, profile, measurements, reports, comments } = data;
   const latest = measurements[measurements.length - 1];
+  const metricLabels = [
+    ["weight", "Вес, кг"], ["height", "Рост, см"], ["bodyFat", "Жир, %"], ["chest", "Грудь, см"],
+    ["waist", "Талия, см"], ["hips", "Бёдра, см"], ["arm", "Рука, см"], ["leg", "Нога, см"],
+  ] as const;
   return (
     <div className="page">
       <div className="page__header">
@@ -79,7 +83,10 @@ export default function ClientProfilePage() {
         </>}
         {profile.age && <p>Возраст: {profile.age}</p>}
         {profile.phone && <p>Телефон: {profile.phone}</p>}
-        {profile.questionnaire?.experience && <p>Опыт тренировок: {profile.questionnaire.experience}</p>}
+        {questionnaireFields.map(([key, label]) => {
+          const value = profile.questionnaire?.[key];
+          return value?.trim() ? <p key={key}>{label}: {value}</p> : null;
+        })}
       </section>
       <section className="section">
         <h2>Фотографии клиента</h2>
@@ -89,7 +96,12 @@ export default function ClientProfilePage() {
       </section>
       <section className="section">
         <h2>Последние замеры</h2>
-        {latest ? <p>{displayDate(latest.date)}: {latest.weight} кг, талия {latest.waist} см, жир {latest.bodyFat}%</p>
+        {latest ? <div className="detail-list">
+          <p>{displayDate(latest.date)}{latest.source === "questionnaire" && " · Из анкеты"}</p>
+          {metricLabels.filter(([key]) => latest[key] !== null).map(([key, label]) => (
+            <p key={key}>{label}: {latest[key]}</p>
+          ))}
+        </div>
           : <p>Замеров пока нет</p>}
       </section>
       <section className="section">

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthCard from "../components/AuthCard";
 import AuthField from "../components/AuthField";
-import { api, errorMessage, readImage } from "../../../shared/api";
+import { api, errorMessage, localDate, readImage } from "../../../shared/api";
 import type { AuthSession } from "../shared/auth";
 import { signIn } from "../store/authSlice";
 import { useAppDispatch } from "../store/hooks";
@@ -13,10 +13,14 @@ const RegisterPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const [form, setForm] = useState({
     name: "",
+    lastName: "",
+    phone: "",
     contact: "",
     invitation: "",
     age: "",
     height: "",
+    weight: "",
+    bodyFat: "",
     waist: "",
     chest: "",
     hips: "",
@@ -64,7 +68,10 @@ const RegisterPage: React.FC = () => {
     setError("");
     try {
       const session = await api<AuthSession>("/register", {
-        body: { email: contact, password, invitation, questionnaire, photos: await Promise.all(photos.map(readImage)) },
+        body: {
+          email: contact, password, invitation, questionnaire, registrationDate: localDate(),
+          photos: await Promise.all(photos.map(readImage)),
+        },
       });
       dispatch(signIn(session));
       navigate("/me", { replace: true });
@@ -77,15 +84,19 @@ const RegisterPage: React.FC = () => {
 
   const fields = [
     { id: "name", name: "name", label: "Имя", placeholder: "Имя" },
+    { id: "lastName", name: "lastName", label: "Фамилия", placeholder: "Фамилия" },
     {
       id: "contact",
       name: "contact",
       label: "Email",
       placeholder: "Введите email",
     },
+    { id: "phone", name: "phone", label: "Телефон", placeholder: "Телефон (необязательно)" },
     { id: "invitation", name: "invitation", label: "Приглашение тренера", placeholder: "Код приглашения (необязательно)" },
     { id: "age", name: "age", label: "Возраст", placeholder: "Ваш возраст" },
     { id: "height", name: "height", label: "Рост", placeholder: "Ваш рост" },
+    { id: "weight", name: "weight", label: "Вес (кг)", placeholder: "Вес, кг" },
+    { id: "bodyFat", name: "bodyFat", label: "Жировая масса (%)", placeholder: "Жировая масса, %" },
     { id: "waist", name: "waist", label: "Обхват талии", placeholder: "Обхват талии" },
     { id: "chest", name: "chest", label: "Обхват груди", placeholder: "Обхват груди" },
     { id: "hips", name: "hips", label: "Обхват бедер", placeholder: "Обхват бедер" },
@@ -141,7 +152,7 @@ const RegisterPage: React.FC = () => {
             placeholder={field.placeholder}
             value={form[field.name]}
             onChange={handleChange}
-            type={field.name === "contact" ? "email" : "text"}
+            type={field.name === "contact" ? "email" : field.name === "phone" ? "tel" : "text"}
             hideLabel
           />
         ))}

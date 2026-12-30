@@ -1,23 +1,10 @@
 import { displayDate, localDate } from "../../../shared/api";
 
-export interface StoredProgressRecord {
-  id: string;
-  date: string;
-  age: number;
-  weight: number;
-  height: number;
-  bodyFat: number;
-  chest: number;
-  waist: number;
-  hips: number;
-  arm: number;
-  leg: number;
-  notes?: string;
-  savedAt: string;
-}
+import type { Measurement } from "../../../shared/api";
+export type { Measurement as StoredProgressRecord } from "../../../shared/api";
 
-export const byDate = (left: StoredProgressRecord, right: StoredProgressRecord) =>
-  left.date.localeCompare(right.date);
+export const byDate = (left: Measurement, right: Measurement) =>
+  left.date.localeCompare(right.date) || left.savedAt.localeCompare(right.savedAt);
 
 export const formatDelta = (current: number, previous: number, unit: string) => {
   const diff = current - previous;
@@ -34,7 +21,7 @@ interface SummaryRow {
   tone?: "good" | "bad";
 }
 
-export function buildProgressSummary(records: StoredProgressRecord[], today = new Date()): SummaryRow[] {
+export function buildProgressSummary(records: Measurement[], today = new Date()): SummaryRow[] {
   const ordered = [...records].sort(byDate);
   const since = new Date(today);
   since.setDate(since.getDate() - 29);
@@ -44,13 +31,17 @@ export function buildProgressSummary(records: StoredProgressRecord[], today = ne
     { key: "bodyFat", label: "Жировая масса", unit: "%" },
   ] as const;
 
-  const summarize = (subset: StoredProgressRecord[], recentOnly: boolean) => metrics.map(({ key, label, unit }) => {
-    const first = subset[0];
-    const last = subset[subset.length - 1];
+  const summarize = (subset: Measurement[], recentOnly: boolean) => metrics.map(({ key, label, unit }) => {
+    const observed = subset.flatMap((record) => {
+      const value = record[key];
+      return value === null ? [] : [{ value, date: record.date }];
+    });
     const title = recentOnly ? `${label} (30 дней)` : label;
-    if (subset.length < 2) return { label: title, value: "—", period: "недостаточно замеров" };
+    if (observed.length < 2) return { label: title, value: "—", period: "недостаточно замеров" };
+    const first = observed[0];
+    const last = observed[observed.length - 1];
     return {
-      label: title, ...formatDelta(last[key], first[key], unit),
+      label: title, ...formatDelta(last.value, first.value, unit),
       period: recentOnly ? "за последние 30 дней" : `с ${displayDate(first.date)} по ${displayDate(last.date)}`,
     };
   });

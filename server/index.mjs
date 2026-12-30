@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { HttpError, provisionCoach } from "./auth.mjs";
 import { route } from "./routes.mjs";
+import { restoreInitialMeasurements } from "./measurements.mjs";
 
 const maxBody = 7_000_000;
 
@@ -33,6 +34,7 @@ async function readJson(request) {
 }
 
 await provisionCoach();
+restoreInitialMeasurements();
 export const server = createServer(async (request, response) => {
   response.setHeader("Content-Type", "application/json; charset=utf-8");
   response.setHeader("Cache-Control", "no-store");
