@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { api, errorMessage } from "../../../shared/api";
+import type { Activity } from "../../../shared/api";
 import {
   ActivitySection,
   FeatureItem,
@@ -13,14 +15,17 @@ const features: FeatureItem[] = [
   { title: "Чат с тренером", desc: "Пишите тренеру и смотрите комментарии по отчётам", link: "/me/trainer" },
 ];
 
-const recentActivity = [
-  { text: "Добавлен замер веса — 75.2 кг", time: "2 часа назад" },
-  { text: "Завтрак внесён в дневник питания", time: "5 часов назад" },
-  { text: "Новое сообщение от тренера", time: "1 день назад" },
-  { text: "Назначен новый план питания", time: "2 дня назад" },
-];
-
 const HomePage: React.FC = () => {
+  const [activity, setActivity] = useState<Activity[]>();
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Activity[]>("/activity", { signal: controller.signal }).then(setActivity)
+      .catch((failure) => { if (!controller.signal.aborted) setError(errorMessage(failure)); });
+    return () => controller.abort();
+  }, []);
+
   return (
     <div className="page">
       <HeroSection
@@ -29,7 +34,7 @@ const HomePage: React.FC = () => {
         subtitle="Клиентский кабинет для профиля, прогресса, отчётов, комментариев тренера и плана питания."
       />
       <FeaturesSection features={features} />
-      <ActivitySection items={recentActivity} />
+      <ActivitySection items={activity} error={error} />
     </div>
   );
 };

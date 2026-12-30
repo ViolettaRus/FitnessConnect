@@ -65,6 +65,11 @@ test("registered clients see only their own data and reports are snapshots for t
   assert.deepEqual(empty.measurements, []);
   await client("/measurements", { ...metrics, date: "2026-05-01", weight: 72 });
   assert.equal((await client(`/reports/${saved.id}`)).measurements[0].weight, 75);
+  const activity = await client("/activity");
+  assert.ok(activity.some((entry) => entry.kind === "reports" && entry.id === saved.id));
+  assert.ok(activity.some((entry) => entry.kind === "meals" && entry.label === meal.name));
+  assert.deepEqual(activity.map(({ occurredAt }) => occurredAt), activity.map(({ occurredAt }) => occurredAt).sort().reverse());
+  assert.deepEqual(await other("/activity"), []);
   assert.deepEqual(await other("/measurements"), []);
   assert.deepEqual(await other("/meals"), []);
   await other(`/reports/${saved.id}`, undefined, 404);
@@ -104,6 +109,11 @@ test("coach-created clients can receive plans and exchange messages with their o
   assert.deepEqual(messages.map(({ sender }) => sender), ["coach", "client"]);
   assert.deepEqual((await coach(`/clients/${otherId}/chat`)).messages, []);
   assert.equal(await outsider("/my-chat"), null);
+  const activity = await client("/activity");
+  assert.equal(activity.filter((entry) => entry.kind === "message").length, 1);
+  assert.equal(activity.find((entry) => entry.kind === "assignment").label, plan.name);
+  assert.deepEqual(await outsider("/activity"), []);
+  await coach("/activity", undefined, 403);
   await coach(`/clients/${id}/comments`, { text: "Coach note" });
   assert.equal((await coach(`/clients/${id}`)).comments[0].text, "Coach note");
 });

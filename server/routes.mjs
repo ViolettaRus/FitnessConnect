@@ -22,6 +22,33 @@ function records(userId, kind) {
   return userId ? all("SELECT id, details FROM records WHERE user_id = ? AND kind = ? ORDER BY rowid DESC", userId, kind).map(unpack) : [];
 }
 
+function recentActivity(userId) {
+  return all(`
+    SELECT kind, id, label, occurredAt FROM (
+      SELECT kind, id,
+        CASE kind
+          WHEN 'measurements' THEN json_extract(details, '$.source')
+          WHEN 'meals' THEN json_extract(details, '$.name')
+          ELSE json_extract(details, '$.title')
+        END AS label,
+        COALESCE(json_extract(details, '$.savedAt'), json_extract(details, '$.createdAt'),
+                 json_extract(details, '$.date')) AS occurredAt
+      FROM records
+      WHERE user_id = ? AND kind IN ('measurements', 'meals', 'reports')
+      UNION ALL
+      SELECT 'assignment', assignments.id, json_extract(plans.details, '$.name'),
+        COALESCE(assignments.created_at, assignments.start_date)
+      FROM assignments JOIN clients ON clients.id = assignments.client_id
+      JOIN plans ON plans.id = assignments.plan_id
+      WHERE clients.user_id = ?
+      UNION ALL
+      SELECT 'message', conversations.id, NULL, conversations.created_at
+      FROM conversations JOIN clients ON clients.id = conversations.client_id
+      WHERE clients.user_id = ? AND conversations.kind = 'chat' AND conversations.sender = 'coach'
+    ) ORDER BY occurredAt DESC, kind, id DESC LIMIT 8
+  `, userId, userId, userId);
+}
+
 function assignments(clientId) {
   return all(`SELECT assignments.id, start_date AS startDate, end_date AS endDate, plans.id AS planId, plans.details
     FROM assignments JOIN plans ON plans.id = assignments.plan_id
@@ -93,7 +120,7 @@ function personalRecord(user, method, kind, id, input) {
   } else if (kind === "meals") {
     requireInput(text(input.name, 250) && date(input.date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(input.time) &&
       macros.every((key) => number(input[key])), "Укажите название, дату, время и корректные значения БЖУ");
-    details = input;
+    details = { ...input, savedAt: new Date().toISOString() };
   } else {
     requireInput(text(input.title, 250) && ["Недельный", "Месячный", "Индивидуальный"].includes(input.type) &&
       period(input.dateFrom, input.dateTo), "Укажите название и корректный период отчёта");
@@ -121,6 +148,10 @@ export async function route(request, response, path, input) {
   if (!user) throw new HttpError(401, "Войдите в аккаунт");
   const [, resource, id, action, extra] = path.split("/");
   if (extra !== undefined) return notFound();
+  if (path === "/activity" && method === "GET") {
+    allowed(user.role === "client");
+    return recentActivity(user.id);
+  }
   if (["meals", "measurements", "reports"].includes(resource) && !action) {
     return personalRecord(user, method, resource, id, input);
   }
@@ -199,7 +230,9 @@ export async function route(request, response, path, input) {
     const plan = get("SELECT id FROM plans WHERE id = ? AND coach_id = ?", input.planId, user.id);
     if (!client || !plan) return notFound();
     const assignmentId = randomUUID();
-    run("INSERT INTO assignments VALUES (?, ?, ?, ?, ?)", assignmentId, plan.id, client.id, input.startDate, input.endDate);
+    run(`INSERT INTO assignments (id, plan_id, client_id, start_date, end_date, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+    assignmentId, plan.id, client.id, input.startDate, input.endDate, new Date().toISOString());
     return { id: assignmentId };
   }
   return notFound();

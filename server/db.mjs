@@ -24,7 +24,8 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS assignments (
     id TEXT PRIMARY KEY, plan_id TEXT NOT NULL REFERENCES plans(id),
-    client_id TEXT NOT NULL REFERENCES clients(id), start_date TEXT NOT NULL, end_date TEXT NOT NULL
+    client_id TEXT NOT NULL REFERENCES clients(id), start_date TEXT NOT NULL, end_date TEXT NOT NULL,
+    created_at TEXT
   );
   CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES clients(id), kind TEXT NOT NULL,
@@ -35,6 +36,10 @@ db.exec(`
     PRIMARY KEY (user_id, kind, id)
   );
 `);
+
+if (!db.prepare("PRAGMA table_info(assignments)").all().some(({ name }) => name === "created_at")) {
+  db.exec("ALTER TABLE assignments ADD COLUMN created_at TEXT");
+}
 
 export const get = (sql, ...args) => db.prepare(sql).get(...args);
 export const all = (sql, ...args) => db.prepare(sql).all(...args);

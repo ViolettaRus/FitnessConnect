@@ -64,6 +64,13 @@ export interface Measurement {
   source?: "questionnaire";
 }
 
+export interface Activity {
+  kind: "measurements" | "meals" | "reports" | "assignment" | "message";
+  id: string;
+  label: string | null;
+  occurredAt: string;
+}
+
 export const questionnaireFields = [
   ["goal", "Цель и ожидаемый результат"],
   ["contraindications", "Противопоказания и ограничения"],

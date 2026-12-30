@@ -1,15 +1,12 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { displayDate } from "../../../shared/api";
+import type { Activity } from "../../../shared/api";
 
 export interface FeatureItem {
   title: string;
   desc: string;
   link: string;
-}
-
-export interface ActivityItem {
-  text: string;
-  time: string;
 }
 
 interface HeroSectionProps {
@@ -61,19 +58,45 @@ export const FeaturesSection: React.FC<FeaturesSectionProps> = ({ features }) =>
 );
 
 interface ActivitySectionProps {
-  items: ActivityItem[];
+  items?: Activity[];
+  error: string;
 }
 
-export const ActivitySection: React.FC<ActivitySectionProps> = ({ items }) => (
+function describeActivity(item: Activity) {
+  switch (item.kind) {
+    case "measurements":
+      return { text: item.label === "questionnaire" ? "Добавлены замеры из анкеты" : "Сохранён замер", link: "/me/progress" };
+    case "meals":
+      return { text: `Запись в дневнике: ${item.label}`, link: "/me/nutrition" };
+    case "reports":
+      return { text: `Создан отчёт: ${item.label}`, link: `/reports/${item.id}` };
+    case "assignment":
+      return { text: `Назначен план питания: ${item.label}`, link: "/me/nutrition" };
+    case "message":
+      return { text: "Новое сообщение от тренера", link: "/me/trainer" };
+  }
+}
+
+const activityTime = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" });
+
+export const ActivitySection: React.FC<ActivitySectionProps> = ({ items, error }) => (
   <section className="section">
     <h2 className="section__title">Последняя активность</h2>
+    {error && <p role="alert">{error}</p>}
+    {!items && !error && <p role="status">Загрузка…</p>}
+    {items?.length === 0 && <p>Пока нет записей. Здесь появятся ваши замеры, приёмы пищи, отчёты и события от тренера.</p>}
     <div className="activity-list">
-      {items.map((item) => (
-        <div key={`${item.text}-${item.time}`} className="activity-item">
-          <span className="activity-item__text">{item.text}</span>
-          <span className="activity-item__time">{item.time}</span>
-        </div>
-      ))}
+      {items?.map((item) => {
+        const { text, link } = describeActivity(item);
+        const { occurredAt } = item;
+        const time = occurredAt.length === 10 ? displayDate(occurredAt) : activityTime.format(new Date(occurredAt));
+        return (
+          <div key={`${item.kind}-${item.id}`} className="activity-item">
+            <Link className="activity-item__text" to={link}>{text}</Link>
+            <time className="activity-item__time" dateTime={occurredAt}>{time}</time>
+          </div>
+        );
+      })}
     </div>
   </section>
 );
